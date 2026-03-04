@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>DISC 행동 유형 진단</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<!-- Firebase SDK (모듈 방식) -->
+<script type="module">
+  // Firebase는 아래 config 섹션에서 설정하세요
+</script>
+<style>
+:root {
+  --D: #e74c3c;
+  --I: #f39c12;
+  --S: #27ae60;
+  --C: #2980b9;
+  --bg: #f0f2f5;
+  --white: #ffffff;
+  --shadow: 0 4px 20px rgba(0,0,0,0.1);
+  --radius: 16px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: #333;
+  min-height: 100vh;
+}
+/* ─── 헤더 ─── */
+.app-header {
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  color: white;
+  padding: 20px 24px;
+  text-align: center;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.3);
+}
+.app-header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+.app-header p { font-size: 13px; opacity: 0.7; margin-top: 4px; }
+/* ─── 진행 바 ─── */
+.progress-bar-wrap { background: rgba(255,255,255,0.15); height: 4px; margin-top: 12px; border-radius: 2px; overflow: hidden; }
+.progress-bar { height: 100%; background: linear-gradient(90deg, #e74c3c, #f39c12, #27ae60, #2980b9); border-radius: 2px; transition: width 0.4s ease; }
+/* ─── 뷰 컨테이너 ─── */
+.view { display: none; padding: 20px 16px 40px; max-width: 600px; margin: 0 auto; }
+.view.active { display: block; }
+/* ─── 카드 ─── */
+.card {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+  margin-bottom: 16px;
+}
+/* ─── 인트로 ─── */
+.disc-intro { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+.disc-type-card {
+  border-radius: 12px;
+  padding: 16px;
+  color: white;
+  text-align: center;
+}
+.disc-type-card.D { background: linear-gradient(135deg, #c0392b, #e74c3c); }
+.disc-type-card.I { background: linear-gradient(135deg, #d68910, #f39c12); }
+.disc-type-card.S { background: linear-gradient(135deg, #1e8449, #27ae60); }
+.disc-type-card.C { background: linear-gradient(135deg, #1a5276, #2980b9); }
+.disc-type-card .type-letter { font-size: 36px; font-weight: 900; }
+.disc-type-card .type-name { font-size: 14px; font-weight: 700; margin: 4px 0; }
+.disc-type-card .type-desc { font-size: 11px; opacity: 0.9; }
+/* ─── 팀 입력 ─── */
+.team-input-wrap { margin: 16px 0; }
+.team-input-wrap label { display: block; font-weight: 600; margin-bottom: 8px; color: #555; font-size: 14px; }
+.team-input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 2px solid #e0e0e0;
+  border-radius: 10px;
+  font-size: 16px;
+  transition: border-color 0.2s;
+  outline: none;
+}
+.team-input:focus { border-color: #2980b9; }
+.name-input { width: 100%; padding: 14px 16px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 16px; outline: none; transition: border-color 0.2s; margin-bottom: 10px; }
+.name-input:focus { border-color: #2980b9; }
+/* ─── 버튼 ─── */
+.btn {
+  display: block; width: 100%; padding: 16px;
+  border: none; border-radius: 12px; font-size: 16px;
+  font-weight: 700; cursor: pointer; transition: all 0.2s;
+  letter-spacing: -0.3px;
+}
+.btn-primary { background: linear-gradient(135deg, #1a1a2e, #0f3460); color: white; }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(15,52,96,0.4); }
+.btn-secondary { background: #f5f5f5; color: #333; }
+.btn-secondary:hover { background: #e8e8e8; }
+.btn-admin { background: linear-gradient(135deg, #6c3483, #8e44ad); color: white; margin-top: 10px; }
+/* ─── 문항 ─── */
+.question-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 16px;
+}
+.q-num { font-size: 13px; color: #888; }
+.q-num strong { color: #0f3460; font-size: 18px; }
+.q-guide { font-size: 12px; color: #e74c3c; font-weight: 600; background: #fef2f2; padding: 6px 10px; border-radius: 6px; }
+.q-words { display: flex; flex-direction: column; gap: 8px; }
+.word-row {
+  display: flex; align-items: center;
+  background: #fafafa; border-radius: 10px;
+  padding: 12px 14px; gap: 12px;
+  border: 2px solid transparent; transition: all 0.2s;
+}
+.word-row:hover { background: #f0f4ff; border-color: #d0d9f0; }
+.word-text { flex: 1; font-size: 16px; font-weight: 600; }
+.check-group { display: flex; gap: 16px; align-items: center; }
+.check-label {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 4px; cursor: pointer;
+}
+.check-label span { font-size: 10px; color: #888; font-weight: 600; }
+.check-label input[type=checkbox] { display: none; }
+.check-box {
+  width: 28px; height: 28px; border-radius: 6px;
+  border: 2px solid #ddd; display: flex; align-items: center;
+  justify-content: center; transition: all 0.2s; background: white;
+  font-size: 14px;
+}
+.check-label.most input:checked ~ .check-box { background: #e74c3c; border-color: #e74c3c; color: white; }
+.check-label.least input:checked ~ .check-box { background: #3498db; border-color: #3498db; color: white; }
+.check-label.most .check-box::after { content: '▲'; display: none; color: white; }
+.check-label.most input:checked ~ .check-box::after { display: block; }
+.check-label.least .check-box::after { content: '▼'; display: none; color: white; }
+.check-label.least input:checked ~ .check-box::after { display: block; }
+.word-row.selected-most { border-color: #e74c3c; background: #fef2f2; }
+.word-row.selected-least { border-color: #3498db; background: #ebf5fb; }
+/* 다음/이전 버튼 */
+.nav-btns { display: flex; gap: 10px; margin-top: 16px; }
+.nav-btns .btn { flex: 1; padding: 14px; }
+/* ─── 결과 화면 ─── */
+.result-hero {
+  text-align: center; padding: 30px 20px;
+  background: linear-gradient(135deg, #1a1a2e, #0f3460);
+  color: white; border-radius: var(--radius);
+  margin-bottom: 16px;
+}
+.result-hero .type-badge {
+  display: inline-block; width: 80px; height: 80px; border-radius: 50%;
+  line-height: 80px; font-size: 36px; font-weight: 900;
+  margin-bottom: 12px;
+}
+.result-hero.D .type-badge { background: var(--D); }
+.result-hero.I .type-badge { background: var(--I); }
+.result-hero.S .type-badge { background: var(--S); }
+.result-hero.C .type-badge { background: var(--C); }
+.result-hero h2 { font-size: 22px; font-weight: 700; }
+.result-hero p { opacity: 0.8; font-size: 14px; margin-top: 8px; }
+/* 차트 */
+.chart-wrap { position: relative; height: 280px; margin: 10px 0; }
+/* 강도 바 */
+.disc-bars { display: flex; flex-direction: column; gap: 12px; margin: 8px 0; }
+.disc-bar-item { }
+.disc-bar-label { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+.disc-bar-track { height: 28px; background: #f0f0f0; border-radius: 14px; overflow: hidden; }
+.disc-bar-fill { height: 100%; border-radius: 14px; display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; color: white; font-weight: 700; font-size: 12px; transition: width 1s ease; min-width: 40px; }
+.disc-bar-fill.D { background: linear-gradient(90deg, #c0392b, #e74c3c); }
+.disc-bar-fill.I { background: linear-gradient(90deg, #d68910, #f39c12); }
+.disc-bar-fill.S { background: linear-gradient(90deg, #1e8449, #27ae60); }
+.disc-bar-fill.C { background: linear-gradient(90deg, #1a5276, #2980b9); }
+/* 강도 레벨 */
+.strength-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; text-align: center; margin-top: 8px; }
+.strength-cell { padding: 10px 4px; border-radius: 8px; }
+.strength-cell .s-letter { font-size: 20px; font-weight: 900; }
+.strength-cell .s-level { font-size: 11px; color: #666; margin-top: 2px; }
+.strength-cell .s-num { font-size: 22px; font-weight: 800; }
+.strength-cell.D { background: #fef2f2; color: var(--D); }
+.strength-cell.I { background: #fefbec; color: var(--I); }
+.strength-cell.S { background: #eafaf1; color: var(--S); }
+.strength-cell.C { background: #eaf4fb; color: var(--C); }
+/* 유형 설명 */
+.type-desc-box { padding: 16px; border-radius: 10px; margin-top: 8px; }
+.type-desc-box.D { background: #fef2f2; border-left: 4px solid var(--D); }
+.type-desc-box.I { background: #fefbec; border-left: 4px solid var(--I); }
+.type-desc-box.S { background: #eafaf1; border-left: 4px solid var(--S); }
+.type-desc-box.C { background: #eaf4fb; border-left: 4px solid var(--C); }
+.type-desc-box h4 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.type-desc-box ul { padding-left: 16px; }
+.type-desc-box li { font-size: 13px; margin-bottom: 4px; color: #555; }
+/* 공유 */
+.share-section { text-align: center; }
+#qrcode { display: flex; justify-content: center; margin: 12px 0; }
+.share-url { background: #f5f5f5; padding: 12px 16px; border-radius: 8px; font-size: 12px; word-break: break-all; color: #555; margin: 8px 0; cursor: pointer; }
+.share-url:hover { background: #e8e8e8; }
+/* ─── 통계 대시보드 ─── */
+.admin-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.admin-header .back-btn { background: none; border: none; font-size: 22px; cursor: pointer; }
+.admin-header h2 { font-size: 20px; font-weight: 700; }
+.team-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.team-chip {
+  padding: 6px 14px; border-radius: 20px;
+  border: 2px solid #ddd; background: white; font-size: 13px;
+  cursor: pointer; transition: all 0.2s; font-weight: 600;
+}
+.team-chip.active { border-color: #0f3460; background: #0f3460; color: white; }
+.stat-summary { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 16px; }
+.stat-cell { background: white; border-radius: 12px; padding: 12px 8px; text-align: center; box-shadow: var(--shadow); }
+.stat-cell .s-big { font-size: 28px; font-weight: 900; }
+.stat-cell .s-small { font-size: 11px; color: #888; }
+.stat-cell.D .s-big { color: var(--D); }
+.stat-cell.I .s-big { color: var(--I); }
+.stat-cell.S .s-big { color: var(--S); }
+.stat-cell.C .s-big { color: var(--C); }
+.members-list { display: flex; flex-direction: column; gap: 8px; }
+.member-card {
+  background: white; border-radius: 12px; padding: 14px 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  display: flex; align-items: center; gap: 12px;
+}
+.member-type-badge {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 900; color: white; flex-shrink: 0;
+}
+.member-type-badge.D { background: var(--D); }
+.member-type-badge.I { background: var(--I); }
+.member-type-badge.S { background: var(--S); }
+.member-type-badge.C { background: var(--C); }
+.member-info { flex: 1; }
+.member-name { font-weight: 700; font-size: 15px; }
+.member-meta { font-size: 12px; color: #888; }
+.member-bars { display: flex; gap: 4px; margin-top: 6px; }
+.mini-bar { height: 6px; border-radius: 3px; }
+.mini-bar.D { background: var(--D); }
+.mini-bar.I { background: var(--I); }
+.mini-bar.S { background: var(--S); }
+.mini-bar.C { background: var(--C); }
+/* 빈 상태 */
+.empty-state { text-align: center; padding: 40px 20px; color: #aaa; }
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+/* 토스트 */
+.toast {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px);
+  background: #333; color: white; padding: 12px 24px; border-radius: 30px;
+  font-size: 14px; z-index: 9999; transition: transform 0.3s;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+/* 경고 */
+.warn-text { color: #e74c3c; font-size: 13px; font-weight: 600; text-align: center; display: none; margin-top: 8px; }
+.warn-text.show { display: block; }
+/* 탭 */
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.tab { flex: 1; padding: 10px; border-radius: 10px; border: 2px solid #ddd; background: white; font-size: 14px; font-weight: 600; cursor: pointer; text-align: center; transition: all 0.2s; color: #666; }
+.tab.active { border-color: #0f3460; background: #0f3460; color: white; }
+/* 강도 설명 */
+.level-badge {
+  display: inline-block; padding: 4px 12px; border-radius: 20px;
+  font-size: 12px; font-weight: 700; color: white; margin-left: 8px;
+}
+.level-badge.lv7 { background: #e74c3c; }
+.level-badge.lv6 { background: #e67e22; }
+.level-badge.lv5 { background: #f39c12; }
+.level-badge.lv4 { background: #27ae60; }
+.level-badge.lv3 { background: #2980b9; }
+.level-badge.lv2 { background: #8e44ad; }
+.level-badge.lv1 { background: #95a5a6; }
+/* Firebase 설정 알림 */
+.firebase-notice {
+  background: #fff3cd; border: 1px solid #ffc107; border-radius: 10px;
+  padding: 14px; margin-bottom: 16px; font-size: 13px;
+}
+.firebase-notice strong { color: #856404; }
+.firebase-notice a { color: #0f3460; }
+/* 반응형 */
+@media (max-width: 400px) {
+  .disc-intro { grid-template-columns: 1fr 1fr; }
+  .strength-grid { grid-template-columns: repeat(4,1fr); }
+}
+/* 로더 */
+.loader { display: none; text-align: center; padding: 20px; }
+.loader.show { display: block; }
+.spinner { width: 40px; height: 40px; border: 4px solid #f0f0f0; border-top-color: #0f3460; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<div class="app-header">
+  <h1>🎯 DISC 행동 유형 진단</h1>
+  <p id="headerSub">나의 행동 유형을 알아보세요</p>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="progressBar" style="width:0%"></div>
+  </div>
+</div>
+
+<!-- 인트로 화면 -->
+<div class="view active" id="viewIntro">
+  <div class="card">
+    <h2 style="font-size:20px;font-weight:800;margin-bottom:6px">퍼스널 프로파일 진단지</h2>
+    <p style="color:#888;font-size:13px">28문항 · 약 5~10분 소요</p>
+    <div class="disc-intro">
+      <div class="disc-type-card D">
+        <div class="type-letter">D</div>
+        <div class="type-name">주도형</div>
+        <div class="type-desc">도전적·결단력·목표지향</div>
+      </div>
+      <div class="disc-type-card I">
+        <div class="type-letter">i</div>
+        <div class="type-name">사교형</div>
+        <div class="type-desc">열정적·낙천적·설득력</div>
+      </div>
+      <div class="disc-type-card S">
+        <div class="type-letter">S</div>
+        <div class="type-name">안정형</div>
+        <div class="type-desc">협력적·인내심·충성심</div>
+      </div>
+      <div class="disc-type-card C">
+        <div class="type-letter">C</div>
+        <div class="type-name">신중형</div>
+        <div class="type-desc">정확성·체계적·분석적</div>
+      </div>
+    </div>
+    <div style="background:#f8f9fa;border-radius:10px;padding:14px;margin-bottom:16px;font-size:13px;line-height:1.6;color:#555;">
+      <strong>📋 진단 방법</strong><br>
+      각 문항의 4개 단어 중 <span style="color:#e74c3c;font-weight:700">자신과 가장 비슷한 것 1개(최고)</span>와 
+      <span style="color:#3498db;font-weight:700">가장 덜 비슷한 것 1개(최저)</span>를 각각 선택하세요.
+    </div>
+    <div class="team-input-wrap">
+      <label>👤 이름</label>
+      <input type="text" class="name-input" id="userName" placeholder="이름을 입력하세요">
+    </div>
+    <div class="team-input-wrap">
+      <label>👥 소속 팀 선택</label>
+      <input type="text" class="team-input" id="teamName" placeholder="예: 마케팅팀, 개발팀, 1팀..." list="teamList">
+      <datalist id="teamList"></datalist>
+    </div>
+    <p class="warn-text" id="introWarn">이름과 팀을 입력해 주세요!</p>
+    <button class="btn btn-primary" onclick="startDiagnosis()">진단 시작하기 →</button>
+    <button class="btn btn-admin" onclick="goAdmin()" style="margin-top:10px">📊 팀 통계 보기 (관리자)</button>
+  </div>
+</div>
+
+<!-- 설문 화면 -->
+<div class="view" id="viewQuestion">
+  <div class="card" id="questionCard">
+    <!-- 동적 렌더링 -->
+  </div>
+  <div class="nav-btns">
+    <button class="btn btn-secondary" onclick="prevQuestion()" id="btnPrev">← 이전</button>
+    <button class="btn btn-primary" onclick="nextQuestion()" id="btnNext">다음 →</button>
+  </div>
+  <p class="warn-text" id="qWarn">최고치와 최저치를 각각 하나씩 선택해 주세요!</p>
+</div>
+
+<!-- 결과 화면 -->
+<div class="view" id="viewResult">
+  <div id="resultContent"></div>
+</div>
+
+<!-- 공유 결과 뷰 (URL 로딩) -->
+<div class="view" id="viewShared">
+  <div id="sharedContent"></div>
+</div>
+
+<!-- 관리자 통계 -->
+<div class="view" id="viewAdmin">
+  <div class="admin-header">
+    <button class="back-btn" onclick="showView('viewIntro')">←</button>
+    <h2>📊 팀 DISC 통계</h2>
+  </div>
+  <div id="adminContent">
+    <div class="empty-state">
+      <div class="icon">📭</div>
+      <p>아직 진단 결과가 없습니다.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 토스트 -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════
+//  DISC 문항 데이터 (28문항)
+//  symbol: D=Z, I=□, S=△, C=★, N=계산안함
+// ════════════════════════════════════════════
+const QUESTIONS = [
+  { id:1, words:[
+    {text:'열정적인', sym:'I'}, {text:'과감한', sym:'D'},
+    {text:'치밀한', sym:'C'}, {text:'만족해하는', sym:'S'}
+  ]},
+  { id:2, words:[
+    {text:'조심성 있는', sym:'C'}, {text:'결단력 있는', sym:'D'},
+    {text:'확신을 주는', sym:'I'}, {text:'온화한', sym:'S'}
+  ]},
+  { id:3, words:[
+    {text:'다정한', sym:'I'}, {text:'정확한', sym:'C'},
+    {text:'솔직하게 말하는', sym:'D'}, {text:'조용한', sym:'N'}
+  ]},
+  { id:4, words:[
+    {text:'말하기 좋아하는', sym:'I'}, {text:'자제력 있는', sym:'C'},
+    {text:'관습을 따르는', sym:'S'}, {text:'쉽게 결론 내리는', sym:'D'}
+  ]},
+  { id:5, words:[
+    {text:'도전하는', sym:'D'}, {text:'통찰력 있는', sym:'C'},
+    {text:'사교적인', sym:'I'}, {text:'온순한', sym:'S'}
+  ]},
+  { id:6, words:[
+    {text:'부드러운', sym:'S'}, {text:'설득력 있는', sym:'I'},
+    {text:'겸손한', sym:'N'}, {text:'독창적인', sym:'N'}
+  ]},
+  { id:7, words:[
+    {text:'표현력 있는', sym:'I'}, {text:'신중한', sym:'C'},
+    {text:'주도적인', sym:'D'}, {text:'잘 받아들이는', sym:'N'}
+  ]},
+  { id:8, words:[
+    {text:'긍정적인', sym:'I'}, {text:'세심하게 살피는', sym:'C'},
+    {text:'온건한', sym:'S'}, {text:'참을성 적은', sym:'D'}
+  ]},
+  { id:9, words:[
+    {text:'사려 깊은', sym:'C'}, {text:'남 의견에 잘 동의하는', sym:'S'},
+    {text:'사람에게 호감을 주는', sym:'I'}, {text:'자기 주장이 강한', sym:'D'}
+  ]},
+  { id:10, words:[
+    {text:'용감한', sym:'D'}, {text:'격려하는', sym:'I'},
+    {text:'순응하는', sym:'S'}, {text:'수줍어하는', sym:'N'}
+  ]},
+  { id:11, words:[
+    {text:'말이 적은', sym:'C'}, {text:'호의적인', sym:'S'},
+    {text:'의지가 강한', sym:'D'}, {text:'명랑한', sym:'I'}
+  ]},
+  { id:12, words:[
+    {text:'남을 격려하는', sym:'I'}, {text:'친절한', sym:'S'},
+    {text:'분별력 있는', sym:'C'}, {text:'독립심이 강한', sym:'D'}
+  ]},
+  { id:13, words:[
+    {text:'경쟁심 있는', sym:'D'}, {text:'이해심 있는', sym:'S'},
+    {text:'즐거운', sym:'I'}, {text:'자신을 드러내지 않는', sym:'C'}
+  ]},
+  { id:14, words:[
+    {text:'기준이 높은', sym:'C'}, {text:'유순한', sym:'S'},
+    {text:'완고한', sym:'D'}, {text:'쾌활한', sym:'I'}
+  ]},
+  { id:15, words:[
+    {text:'매력적인', sym:'I'}, {text:'생각이 깊은', sym:'C'},
+    {text:'의지가 굳은', sym:'D'}, {text:'일관되게 행동하는', sym:'S'}
+  ]},
+  { id:16, words:[
+    {text:'논리적인', sym:'C'}, {text:'대담한', sym:'D'},
+    {text:'충실한', sym:'S'}, {text:'인기 있는', sym:'I'}
+  ]},
+  { id:17, words:[
+    {text:'사교적인', sym:'I'}, {text:'참을성 있는', sym:'S'},
+    {text:'자신감 있는', sym:'D'}, {text:'점잖게 말하는', sym:'C'}
+  ]},
+  { id:18, words:[
+    {text:'쉽게 따라해 주는', sym:'S'}, {text:'의욕적인', sym:'D'},
+    {text:'철저한', sym:'C'}, {text:'활기찬', sym:'I'}
+  ]},
+  { id:19, words:[
+    {text:'적극적인', sym:'D'}, {text:'외향적인', sym:'I'},
+    {text:'친근한', sym:'S'}, {text:'갈등을 피하는', sym:'N'}
+  ]},
+  { id:20, words:[
+    {text:'자긍심 있는', sym:'I'}, {text:'공감하는', sym:'S'},
+    {text:'공평한', sym:'N'}, {text:'단호한', sym:'D'}
+  ]},
+  { id:21, words:[
+    {text:'절제력 있는', sym:'C'}, {text:'관대한', sym:'S'},
+    {text:'생동감 있는', sym:'I'}, {text:'주관이 뚜렷한', sym:'D'}
+  ]},
+  { id:22, words:[
+    {text:'즉흥적인', sym:'I'}, {text:'내향적인', sym:'C'},
+    {text:'강인한', sym:'D'}, {text:'느긋한', sym:'S'}
+  ]},
+  { id:23, words:[
+    {text:'남과 잘 어울리는', sym:'I'}, {text:'점잖은', sym:'C'},
+    {text:'활기 있는', sym:'D'}, {text:'너그러운', sym:'S'}
+  ]},
+  { id:24, words:[
+    {text:'매력이 넘치는', sym:'I'}, {text:'일 처리 방식에 만족하는', sym:'S'},
+    {text:'타인에게 요구 많은', sym:'D'}, {text:'기준을 중시하는', sym:'C'}
+  ]},
+  { id:25, words:[
+    {text:'자기 주장을 하는', sym:'D'}, {text:'체계적인', sym:'C'},
+    {text:'협력적인', sym:'S'}, {text:'경쾌한', sym:'I'}
+  ]},
+  { id:26, words:[
+    {text:'유쾌한', sym:'I'}, {text:'정교한', sym:'C'},
+    {text:'적극적인', sym:'D'}, {text:'침착한', sym:'S'}
+  ]},
+  { id:27, words:[
+    {text:'변화를 추구하는', sym:'D'}, {text:'정다운', sym:'S'},
+    {text:'호소력 있는', sym:'I'}, {text:'꼼꼼한', sym:'C'}
+  ]},
+  { id:28, words:[
+    {text:'정중한', sym:'C'}, {text:'새로운 것을 시작하는', sym:'D'},
+    {text:'낙천적인', sym:'I'}, {text:'도움을 주려 하는', sym:'S'}
+  ]}
+];
+
+// 강도(1~28) → 차이값 매핑 테이블
+const GRAPH_TABLE = {
+  D: {28:null,27:27,26:9,25:6,24:5,23:3,22:2,21:1,20:-1,19:-2,18:-3,17:-4,16:-5,15:-6,14:-7,13:null,12:-8,11:-9,10:-10,9:-11,8:-12,7:-13,6:-14,5:null,4:-15,3:-16,2:null,1:-27},
+  I: {28:28,27:null,26:9,25:8,24:7,23:null,22:6,21:null,20:5,19:4,18:null,17:3,16:null,15:2,14:1,13:null,12:0,11:-1,10:null,9:-2,8:-3,7:-4,6:-5,5:null,4:-6,3:-8,2:null,1:-26},
+  S: {28:26,27:null,26:14,25:12,24:11,23:10,22:null,21:9,20:8,19:7,18:null,17:6,16:null,15:5,14:4,13:3,12:2,11:1,10:null,9:0,8:-1,7:-2,6:-3,5:-4,4:-5,3:-7,2:null,1:-27},
+  C: {28:24,27:18,26:null,25:6,24:5,23:4,22:null,21:3,20:2,19:1,18:0,17:null,16:null,15:-2,14:null,13:null,12:-3,11:-4,10:null,9:-5,8:-6,7:-7,6:null,5:-8,4:null,3:-11,2:null,1:-26}
+};
+
+// 차이값 → 강도 변환 함수
+function diffToStrength(type, diff) {
+  const table = GRAPH_TABLE[type];
+  let best = 14; // 기본값 (중간)
+  let minDelta = Infinity;
+  for (let lv = 1; lv <= 28; lv++) {
+    if (table[lv] !== null && table[lv] !== undefined) {
+      const delta = Math.abs(table[lv] - diff);
+      if (delta < minDelta) {
+        minDelta = delta;
+        best = lv;
+      }
+    }
+  }
+  return best;
+}
+
+// 강도 → 구분(1~7)
+function strengthToLevel(s) {
+  if (s >= 25) return 7;
+  if (s >= 21) return 6;
+  if (s >= 17) return 5;
+  if (s >= 13) return 4;
+  if (s >= 9)  return 3;
+  if (s >= 5)  return 2;
+  return 1;
+}
+
+const LEVEL_LABELS = {7:'매우 높음',6:'높음',5:'약간 높음',4:'중간',3:'약간 낮음',2:'낮음',1:'매우 낮음'};
+const LEVEL_COLORS = {7:'lv7',6:'lv6',5:'lv5',4:'lv4',3:'lv3',2:'lv2',1:'lv1'};
+
+const TYPE_INFO = {
+  D: { name:'주도형 (Dominance)', color:'#e74c3c',
+    desc:'결과 지향적이고 목표를 향해 직접적으로 행동합니다.',
+    traits:['도전적이고 결단력이 강함','직접적이고 솔직한 소통 선호','변화와 새로운 도전을 즐김','경쟁심이 강하고 빠른 결과 추구','독립적으로 일하는 것을 선호']},
+  I: { name:'사교형 (Influence)', color:'#f39c12',
+    desc:'낙천적이고 열정적으로 사람들에게 영향을 미칩니다.',
+    traits:['열정적이고 긍정적인 에너지','사람들과의 관계를 중시','설득력이 뛰어나고 표현력 풍부','팀워크와 협업을 즐김','창의적이고 즉흥적인 아이디어']},
+  S: { name:'안정형 (Steadiness)', color:'#27ae60',
+    desc:'안정적이고 협력적으로 꾸준하게 임무를 수행합니다.',
+    traits:['충성심이 강하고 신뢰할 수 있음','갈등을 피하고 조화를 추구','인내심이 강하고 꾸준함','팀의 화합과 안정을 위해 헌신','변화에 신중하게 접근']},
+  C: { name:'신중형 (Conscientiousness)', color:'#2980b9',
+    desc:'정확성을 추구하며 분석적으로 문제를 해결합니다.',
+    traits:['높은 기준과 완벽주의 성향','체계적이고 분석적인 사고','데이터와 사실에 근거한 결정','품질과 정확성을 최우선으로','독립적이고 체계적인 업무 처리']}
+};
+
+// ─── 앱 상태 ───
+let currentQ = 0;
+let answers = new Array(28).fill(null).map(() => ({most: null, least: null}));
+let userName = '';
+let teamName = '';
+
+// ─── 로컬 스토리지 (팀 통계 저장) ───
+const STORAGE_KEY = 'disc_results_v1';
+function loadResults() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+}
+function saveResult(result) {
+  const results = loadResults();
+  // 동일 이름+팀 중복 방지
+  const idx = results.findIndex(r => r.name === result.name && r.team === result.team);
+  if (idx >= 0) results[idx] = result; else results.push(result);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(results));
+}
+function getTeams() {
+  const results = loadResults();
+  return [...new Set(results.map(r => r.team))].filter(Boolean);
+}
+
+// ─── 뷰 전환 ───
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// ─── 인트로 ───
+function startDiagnosis() {
+  userName = document.getElementById('userName').value.trim();
+  teamName = document.getElementById('teamName').value.trim();
+  if (!userName || !teamName) {
+    document.getElementById('introWarn').classList.add('show');
+    return;
+  }
+  document.getElementById('introWarn').classList.remove('show');
+  currentQ = 0;
+  answers = new Array(28).fill(null).map(() => ({most:null,least:null}));
+  renderQuestion();
+  showView('viewQuestion');
+  updateHeader(`문항 1 / 28`, true);
+}
+
+function updateHeader(sub, showProgress) {
+  document.getElementById('headerSub').textContent = sub;
+  if (showProgress) {
+    const pct = (currentQ / 28) * 100;
+    document.getElementById('progressBar').style.width = pct + '%';
+  }
+}
+
+// ─── 문항 렌더링 ───
+function renderQuestion() {
+  const q = QUESTIONS[currentQ];
+  const ans = answers[currentQ];
+  updateHeader(`문항 ${currentQ+1} / 28`, true);
+
+  let html = `
+    <div class="question-header">
+      <div class="q-num">문항 <strong>${q.id}</strong> / 28</div>
+      <div class="q-guide">▲최고치 · ▼최저치</div>
+    </div>
+    <div class="q-words">`;
+
+  q.words.forEach((w, wi) => {
+    const isMost = ans.most === wi;
+    const isLeast = ans.least === wi;
+    const rowClass = isMost ? 'word-row selected-most' : isLeast ? 'word-row selected-least' : 'word-row';
+    html += `
+      <div class="${rowClass}" id="row_${wi}">
+        <div class="word-text">${w.text}</div>
+        <div class="check-group">
+          <label class="check-label most" onclick="selectMost(${wi})">
+            <div class="check-box" style="${isMost?'background:#e74c3c;border-color:#e74c3c;':''}">
+              ${isMost?'<span style="color:white;font-size:12px">▲</span>':''}
+            </div>
+            <span style="color:#e74c3c">최고</span>
+          </label>
+          <label class="check-label least" onclick="selectLeast(${wi})">
+            <div class="check-box" style="${isLeast?'background:#3498db;border-color:#3498db;':''}">
+              ${isLeast?'<span style="color:white;font-size:12px">▼</span>':''}
+            </div>
+            <span style="color:#3498db">최저</span>
+          </label>
+        </div>
+      </div>`;
+  });
+
+  html += `</div>`;
+  document.getElementById('questionCard').innerHTML = html;
+  document.getElementById('btnPrev').style.visibility = currentQ === 0 ? 'hidden' : 'visible';
+  document.getElementById('btnNext').textContent = currentQ === 27 ? '결과 보기 🎉' : '다음 →';
+}
+
+function selectMost(wi) {
+  const ans = answers[currentQ];
+  if (ans.most === wi) { ans.most = null; }
+  else {
+    if (ans.least === wi) ans.least = null;
+    ans.most = wi;
+  }
+  answers[currentQ] = ans;
+  renderQuestion();
+}
+
+function selectLeast(wi) {
+  const ans = answers[currentQ];
+  if (ans.least === wi) { ans.least = null; }
+  else {
+    if (ans.most === wi) ans.most = null;
+    ans.least = wi;
+  }
+  answers[currentQ] = ans;
+  renderQuestion();
+}
+
+function nextQuestion() {
+  const ans = answers[currentQ];
+  if (ans.most === null || ans.least === null) {
+    const w = document.getElementById('qWarn');
+    w.classList.add('show');
+    setTimeout(() => w.classList.remove('show'), 2000);
+    return;
+  }
+  document.getElementById('qWarn').classList.remove('show');
+  if (currentQ < 27) { currentQ++; renderQuestion(); window.scrollTo(0,0); }
+  else { calculateAndShowResult(); }
+}
+
+function prevQuestion() {
+  if (currentQ > 0) { currentQ--; renderQuestion(); window.scrollTo(0,0); }
+}
+
+// ─── 점수 계산 ───
+function calculateScore() {
+  const counts = { D:{most:0,least:0}, I:{most:0,least:0}, S:{most:0,least:0}, C:{most:0,least:0} };
+  answers.forEach((ans, qi) => {
+    const q = QUESTIONS[qi];
+    if (ans.most !== null) {
+      const sym = q.words[ans.most].sym;
+      if (sym !== 'N') counts[sym].most++;
+    }
+    if (ans.least !== null) {
+      const sym = q.words[ans.least].sym;
+      if (sym !== 'N') counts[sym].least++;
+    }
+  });
+  const scores = {};
+  ['D','I','S','C'].forEach(t => {
+    const diff = counts[t].most - counts[t].least;
+    const strength = diffToStrength(t, diff);
+    const level = strengthToLevel(strength);
+    scores[t] = { most: counts[t].most, least: counts[t].least, diff, strength, level };
+  });
+  return scores;
+}
+
+function getPrimaryType(scores) {
+  return ['D','I','S','C'].reduce((a,b) => scores[a].strength > scores[b].strength ? a : b);
+}
+
+function calculateAndShowResult() {
+  const scores = calculateScore();
+  const primary = getPrimaryType(scores);
+  const result = { name: userName, team: teamName, scores, primary, date: new Date().toISOString() };
+  saveResult(result);
+  renderResult(result, 'viewResult');
+  showView('viewResult');
+  updateHeader('진단 결과', false);
+  document.getElementById('progressBar').style.width = '100%';
+}
+
+// ─── 결과 렌더링 ───
+function renderResult(result, viewId) {
+  const { scores, primary, name, team } = result;
+  const pInfo = TYPE_INFO[primary];
+  const container = viewId === 'viewResult' ? document.getElementById('resultContent') : document.getElementById('sharedContent');
+
+  // 강도 바 HTML
+  const maxS = Math.max(...['D','I','S','C'].map(t => scores[t].strength));
+  const barsHtml = ['D','I','S','C'].map(t => {
+    const s = scores[t];
+    const pct = Math.round((s.strength / 28) * 100);
+    const lv = LEVEL_LABELS[s.level];
+    return `<div class="disc-bar-item">
+      <div class="disc-bar-label">
+        <span style="color:${TYPE_INFO[t].color}">${t} · ${TYPE_INFO[t].name.split(' ')[0]}</span>
+        <span>강도 ${s.strength} <span class="level-badge ${LEVEL_COLORS[s.level]}">${lv}</span></span>
+      </div>
+      <div class="disc-bar-track">
+        <div class="disc-bar-fill ${t}" style="width:${pct}%">Lv.${s.strength}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // 유형 설명들
+  const allTypeDescs = ['D','I','S','C'].map(t => {
+    const hi = scores[t].level >= 5;
+    if (!hi) return '';
+    const info = TYPE_INFO[t];
+    return `<div class="type-desc-box ${t}">
+      <h4 style="color:${info.color}">${info.name} <span class="level-badge ${LEVEL_COLORS[scores[t].level]}">${LEVEL_LABELS[scores[t].level]}</span></h4>
+      <p style="font-size:13px;color:#666;margin-bottom:8px">${info.desc}</p>
+      <ul>${info.traits.map(tr=>`<li>${tr}</li>`).join('')}</ul>
+    </div>`;
+  }).join('');
+
+  const shareUrl = generateShareUrl(result);
+  const dateStr = result.date ? new Date(result.date).toLocaleDateString('ko-KR') : '';
+
+  container.innerHTML = `
+    <div class="result-hero ${primary}">
+      <div class="type-badge">${primary}</div>
+      <h2>${name}님의 주요 유형</h2>
+      <p>${pInfo.name}</p>
+      ${team ? `<p style="margin-top:4px;font-size:12px;opacity:0.6">👥 ${team} · ${dateStr}</p>` : ''}
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:16px;font-weight:700;margin-bottom:16px">📊 DISC 자가진단 그래프</h3>
+      <div class="chart-wrap">
+        <canvas id="discChart_${viewId}"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:16px;font-weight:700;margin-bottom:16px">📈 강도 분석</h3>
+      <div class="strength-grid">
+        ${['D','I','S','C'].map(t => `
+          <div class="strength-cell ${t}">
+            <div class="s-letter">${t}</div>
+            <div class="s-num">${scores[t].strength}</div>
+            <div class="s-level">Lv.${scores[t].level}</div>
+          </div>`).join('')}
+      </div>
+      <div class="disc-bars" style="margin-top:16px">${barsHtml}</div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:16px;font-weight:700;margin-bottom:12px">💡 유형별 특성</h3>
+      ${allTypeDescs || `<div class="type-desc-box ${primary}">
+        <h4 style="color:${pInfo.color}">${pInfo.name}</h4>
+        <p style="font-size:13px;color:#666;margin-bottom:8px">${pInfo.desc}</p>
+        <ul>${pInfo.traits.map(tr=>`<li>${tr}</li>`).join('')}</ul>
+      </div>`}
+    </div>
+
+    <div class="card share-section">
+      <h3 style="font-size:16px;font-weight:700;margin-bottom:12px">📤 결과 공유</h3>
+      <div id="qrcode_${viewId}"></div>
+      <div class="share-url" onclick="copyUrl('${viewId}')" id="shareUrlBox_${viewId}">${shareUrl}</div>
+      <button class="btn btn-primary" onclick="copyUrl('${viewId}')">🔗 URL 복사</button>
+      <button class="btn btn-secondary" style="margin-top:8px" onclick="showView('viewIntro')">🔄 다시 진단하기</button>
+      <button class="btn btn-admin" onclick="goAdmin()">📊 팀 통계 보기</button>
+    </div>`;
+
+  // 차트 렌더링
+  setTimeout(() => {
+    renderChart(`discChart_${viewId}`, scores);
+    renderQR(`qrcode_${viewId}`, shareUrl);
+    shareUrls[viewId] = shareUrl;
+  }, 100);
+}
+
+// ─── 레이더 차트 ───
+function renderChart(canvasId, scores) {
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+  if (ctx._chartInst) { ctx._chartInst.destroy(); }
+
+  const data = ['D','I','S','C'].map(t => scores[t].strength);
+  const colors = [
+    'rgba(231,76,60,0.8)','rgba(243,156,18,0.8)',
+    'rgba(39,174,96,0.8)','rgba(41,128,185,0.8)'
+  ];
+  const bgColors = [
+    'rgba(231,76,60,0.15)','rgba(243,156,18,0.15)',
+    'rgba(39,174,96,0.15)','rgba(41,128,185,0.15)'
+  ];
+
+  ctx._chartInst = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: ['D (주도형)','i (사교형)','S (안정형)','C (신중형)'],
+      datasets: [{
+        label: '강도',
+        data: data,
+        backgroundColor: 'rgba(15,52,96,0.15)',
+        borderColor: 'rgba(15,52,96,0.8)',
+        borderWidth: 2.5,
+        pointBackgroundColor: ['#e74c3c','#f39c12','#27ae60','#2980b9'],
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        pointRadius: 6,
+        pointHoverRadius: 8
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { r: {
+        min: 0, max: 28,
+        ticks: { stepSize: 7, font: {size:10} },
+        pointLabels: { font: {size:12, weight:'bold'} },
+        grid: { color: 'rgba(0,0,0,0.08)' }
+      }},
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+// ─── QR 코드 ───
+function renderQR(containerId, url) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.innerHTML = '';
+  try {
+    new QRCode(el, { text: url, width: 160, height: 160, colorDark:'#1a1a2e', colorLight:'#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  } catch(e) {
+    el.innerHTML = '<p style="color:#aaa;font-size:12px">QR 생성 중...</p>';
+  }
+}
+
+// ─── 공유 URL 생성 ───
+const shareUrls = {};
+function generateShareUrl(result) {
+  const data = {
+    n: result.name,
+    t: result.team,
+    s: { D: result.scores.D, I: result.scores.I, S: result.scores.S, C: result.scores.C },
+    p: result.primary,
+    d: result.date
+  };
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  return `${location.origin}${location.pathname}?r=${encoded}`;
+}
+
+function copyUrl(viewId) {
+  const url = shareUrls[viewId] || document.getElementById('shareUrlBox_'+viewId)?.textContent;
+  if (!url) return;
+  navigator.clipboard.writeText(url).then(() => showToast('URL이 복사되었습니다!')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = url; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showToast('URL이 복사되었습니다!');
+  });
+}
+
+// ─── URL에서 결과 로딩 ───
+function loadFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const r = params.get('r');
+  if (!r) return false;
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(r))));
+    const result = {
+      name: data.n, team: data.t,
+      scores: data.s, primary: data.p, date: data.d
+    };
+    renderResult(result, 'viewShared');
+    showView('viewShared');
+    updateHeader(`${data.n}님의 DISC 결과`, false);
+    // 하단에 "나도 해보기" 버튼 추가
+    setTimeout(() => {
+      const sc = document.getElementById('sharedContent');
+      if (sc) {
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-primary';
+        btn.style.marginTop = '16px';
+        btn.textContent = '🎯 나도 진단해보기';
+        btn.onclick = () => { history.pushState({},'',location.pathname); showView('viewIntro'); };
+        sc.appendChild(btn);
+      }
+    }, 200);
+    return true;
+  } catch(e) { console.error('URL parse error:', e); return false; }
+}
+
+// ─── 관리자 통계 ───
+let adminFilter = 'all';
+function goAdmin() {
+  renderAdmin();
+  showView('viewAdmin');
+  updateHeader('팀 통계 대시보드', false);
+}
+
+function renderAdmin() {
+  const results = loadResults();
+  const container = document.getElementById('adminContent');
+
+  if (results.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>아직 진단 결과가 없습니다.</p><p style="font-size:12px;margin-top:8px;color:#ccc">QR 코드를 공유하여 팀원들이 진단을 완료하면 여기에 통계가 표시됩니다.</p></div>`;
+    return;
+  }
+
+  const teams = ['all', ...getTeams()];
+  const filtered = adminFilter === 'all' ? results : results.filter(r => r.team === adminFilter);
+
+  // 팀별 유형 카운트
+  const typeCounts = {D:0,I:0,S:0,C:0};
+  filtered.forEach(r => typeCounts[r.primary]++);
+  const total = filtered.length;
+
+  // 평균 강도
+  const avgStrength = {D:0,I:0,S:0,C:0};
+  if (total > 0) {
+    filtered.forEach(r => { ['D','I','S','C'].forEach(t => { avgStrength[t] += r.scores[t].strength; }); });
+    ['D','I','S','C'].forEach(t => { avgStrength[t] = Math.round(avgStrength[t]/total); });
+  }
+
+  let html = `
+    <!-- 팀 필터 -->
+    <div class="team-filter">
+      ${teams.map(t => `<button class="team-chip ${t===adminFilter?'active':''}" onclick="setAdminFilter('${t}')">${t==='all'?`전체 (${results.length})`:t}</button>`).join('')}
+    </div>
+
+    <!-- 탭 -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab(this,'tabSummary')">📊 요약</button>
+      <button class="tab" onclick="switchTab(this,'tabMembers')">👥 멤버</button>
+      <button class="tab" onclick="switchTab(this,'tabChart')">📈 차트</button>
+    </div>
+
+    <!-- 요약 탭 -->
+    <div id="tabSummary">
+      <div class="stat-summary">
+        ${['D','I','S','C'].map(t => `
+          <div class="stat-cell ${t}">
+            <div class="s-big">${typeCounts[t]}</div>
+            <div class="s-small">${t}형</div>
+            <div style="font-size:11px;color:#aaa">${total>0?Math.round(typeCounts[t]/total*100):0}%</div>
+          </div>`).join('')}
+      </div>
+      <div class="card">
+        <h4 style="font-size:14px;font-weight:700;margin-bottom:12px">팀 평균 강도</h4>
+        <div class="disc-bars">
+          ${['D','I','S','C'].map(t => {
+            const pct = Math.round((avgStrength[t]/28)*100);
+            return `<div class="disc-bar-item">
+              <div class="disc-bar-label">
+                <span style="color:${TYPE_INFO[t].color}">${t}</span>
+                <span>평균 강도 ${avgStrength[t]}</span>
+              </div>
+              <div class="disc-bar-track">
+                <div class="disc-bar-fill ${t}" style="width:${pct}%">${avgStrength[t]}</div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="card" style="text-align:center">
+        <p style="color:#888;font-size:13px">총 진단 완료</p>
+        <p style="font-size:36px;font-weight:900;color:#0f3460">${total}명</p>
+        ${adminFilter!=='all'?`<p style="font-size:12px;color:#aaa">팀: ${adminFilter}</p>`:''}
+      </div>
+    </div>
+
+    <!-- 멤버 탭 -->
+    <div id="tabMembers" style="display:none">
+      <div class="members-list">
+        ${filtered.map(r => {
+          const maxT = r.primary;
+          const info = TYPE_INFO[maxT];
+          return `<div class="member-card">
+            <div class="member-type-badge ${maxT}">${maxT}</div>
+            <div class="member-info">
+              <div class="member-name">${r.name}</div>
+              <div class="member-meta">${r.team} · ${new Date(r.date).toLocaleDateString('ko-KR')}</div>
+              <div class="member-bars">
+                ${['D','I','S','C'].map(t => {
+                  const w = Math.round((r.scores[t].strength/28)*80)+20;
+                  return `<div class="mini-bar ${t}" style="width:${w}px"></div>`;
+                }).join('')}
+              </div>
+            </div>
+            <div style="text-align:right;font-size:12px;color:${info.color};font-weight:700">${info.name.split(' ')[0]}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <!-- 차트 탭 -->
+    <div id="tabChart" style="display:none">
+      <div class="card">
+        <h4 style="font-size:14px;font-weight:700;margin-bottom:12px">유형 분포</h4>
+        <div style="height:250px;position:relative">
+          <canvas id="adminPieChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <h4 style="font-size:14px;font-weight:700;margin-bottom:12px">팀 평균 레이더</h4>
+        <div style="height:280px;position:relative">
+          <canvas id="adminRadarChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:8px">
+      <p style="font-size:12px;color:#aaa;text-align:center">📌 데이터는 이 기기의 브라우저에 저장됩니다.<br>Firebase 연동 시 모든 기기에서 공유 가능합니다.</p>
+    </div>`;
+
+  container.innerHTML = html;
+
+  // 차트 렌더링 (탭 변경 후)
+  setTimeout(() => {
+    renderAdminCharts(typeCounts, avgStrength);
+  }, 100);
+}
+
+function renderAdminCharts(typeCounts, avgStrength) {
+  // 도넛 차트
+  const pie = document.getElementById('adminPieChart');
+  if (pie && !pie._ci) {
+    pie._ci = new Chart(pie, {
+      type: 'doughnut',
+      data: {
+        labels: ['D 주도형','i 사교형','S 안정형','C 신중형'],
+        datasets: [{
+          data: ['D','I','S','C'].map(t => typeCounts[t]),
+          backgroundColor: ['rgba(231,76,60,0.8)','rgba(243,156,18,0.8)','rgba(39,174,96,0.8)','rgba(41,128,185,0.8)'],
+          borderColor: '#fff', borderWidth: 3
+        }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{font:{size:12}} } } }
+    });
+  }
+  // 레이더
+  const radar = document.getElementById('adminRadarChart');
+  if (radar && !radar._ci) {
+    radar._ci = new Chart(radar, {
+      type: 'radar',
+      data: {
+        labels: ['D (주도형)','i (사교형)','S (안정형)','C (신중형)'],
+        datasets: [{
+          label: '팀 평균 강도',
+          data: ['D','I','S','C'].map(t => avgStrength[t]),
+          backgroundColor: 'rgba(15,52,96,0.2)',
+          borderColor: 'rgba(15,52,96,0.8)',
+          borderWidth: 2.5,
+          pointBackgroundColor: ['#e74c3c','#f39c12','#27ae60','#2980b9'],
+          pointBorderColor: '#fff', pointBorderWidth: 2, pointRadius: 6
+        }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, scales:{ r:{ min:0, max:28, ticks:{stepSize:7,font:{size:10}}, pointLabels:{font:{size:12}} } }, plugins:{legend:{display:false}} }
+    });
+  }
+}
+
+function setAdminFilter(team) {
+  adminFilter = team;
+  renderAdmin();
+}
+
+function switchTab(btn, tabId) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['tabSummary','tabMembers','tabChart'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = id === tabId ? 'block' : 'none';
+  });
+  if (tabId === 'tabChart') {
+    // 차트 재초기화
+    ['adminPieChart','adminRadarChart'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el._ci) { el._ci.destroy(); el._ci = null; }
+    });
+    const results = loadResults();
+    const filtered = adminFilter === 'all' ? results : results.filter(r => r.team === adminFilter);
+    const typeCounts = {D:0,I:0,S:0,C:0};
+    filtered.forEach(r => typeCounts[r.primary]++);
+    const avgStrength = {D:0,I:0,S:0,C:0};
+    if (filtered.length > 0) {
+      filtered.forEach(r => ['D','I','S','C'].forEach(t => { avgStrength[t] += r.scores[t].strength; }));
+      ['D','I','S','C'].forEach(t => { avgStrength[t] = Math.round(avgStrength[t]/filtered.length); });
+    }
+    setTimeout(() => renderAdminCharts(typeCounts, avgStrength), 50);
+  }
+}
+
+// ─── 토스트 ───
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ─── 팀 자동완성 ───
+function loadTeamSuggestions() {
+  const dl = document.getElementById('teamList');
+  getTeams().forEach(t => {
+    const opt = document.createElement('option'); opt.value = t; dl.appendChild(opt);
+  });
+}
+
+// ─── 초기화 ───
+window.addEventListener('DOMContentLoaded', () => {
+  loadTeamSuggestions();
+  if (!loadFromUrl()) {
+    showView('viewIntro');
+  }
+});
+
+// 뒤로가기 지원
+window.addEventListener('popstate', () => {
+  const params = new URLSearchParams(location.search);
+  if (!params.get('r')) showView('viewIntro');
+});
+</script>
+</body>
+</html>
